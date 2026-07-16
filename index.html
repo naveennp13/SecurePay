@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secure Pay — App Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0F1B2B;
+    --navy-soft:#16263A;
+    --app-bg:#EEF2F6;
+    --card:#FFFFFF;
+    --line:#E3E9EF;
+    --text-primary:#12202F;
+    --text-muted:#69788B;
+    --text-dim:#9AA7B5;
+    --trust:#2FD3A8;
+    --risk-low:#2FD3A8;
+    --risk-med:#E8A63D;
+    --risk-high:#E4514C;
+    --accent-cyan:#4FC3E0;
+    --font-display:'IBM Plex Sans', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    background:#080D14;
+    background-image: radial-gradient(circle at 50% 0%, #14212f, #080D14 65%);
+    min-height:100vh; font-family:var(--font-display); color:var(--text-primary);
+    display:flex; align-items:flex-start; justify-content:center; padding:36px 16px;
+  }
+
+  /* ---------------- Device frame ---------------- */
+  .device{
+    width:390px; max-width:100%; background:linear-gradient(160deg,#1a2c40,#0c1420);
+    border-radius:46px; padding:12px; box-shadow:0 40px 90px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.04);
+  }
+  .screen-frame{
+    position:relative; width:100%; height:780px; background:var(--app-bg);
+    border-radius:36px; overflow:hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15);
+  }
+  .notch{
+    position:absolute; top:8px; left:50%; transform:translateX(-50%);
+    width:120px; height:22px; background:#08101c; border-radius:14px; z-index:60;
+  }
+  .statusbar{
+    position:absolute; top:0; left:0; right:0; height:44px; padding:0 26px;
+    display:flex; align-items:center; justify-content:space-between;
+    font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--text-primary); z-index:55;
+  }
+  .statusbar.on-dark{ color:#fff; }
+  .statusicons{display:flex; gap:5px; align-items:center;}
+
+  /* ---------------- Screen stack ---------------- */
+  .app-screen{
+    position:absolute; inset:0; padding-top:44px; display:flex; flex-direction:column;
+    opacity:0; visibility:hidden; transform:translateY(14px);
+    transition:opacity .28s ease, transform .28s ease; overflow-y:auto;
+  }
+  .app-screen.active{ opacity:1; visibility:visible; transform:translateY(0); }
+  .app-screen::-webkit-scrollbar{display:none;}
+
+  .screen-body{ padding:18px 20px 100px; flex:1; }
+  .screen-header{ padding:6px 20px 4px; display:flex; align-items:center; gap:12px; }
+  .back-btn{
+    width:34px; height:34px; border-radius:10px; background:var(--card); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px; color:var(--text-primary);
+  }
+  .screen-title{font-weight:700; font-size:17px;}
+
+  /* ---------------- Home screen ---------------- */
+  .greet{padding:8px 20px 0;}
+  .greet .hi{color:var(--text-muted); font-size:13px;}
+  .greet .name{font-size:21px; font-weight:700; margin-top:2px;}
+
+  .balance-card{
+    margin:16px 20px 0; padding:20px; border-radius:20px;
+    background:linear-gradient(135deg, var(--navy) 0%, #1B3350 100%);
+    color:#fff; position:relative; overflow:hidden;
+  }
+  .balance-card::after{
+    content:''; position:absolute; width:180px; height:180px; border-radius:50%;
+    background:radial-gradient(circle, rgba(79,195,224,0.25), transparent 70%);
+    top:-60px; right:-60px;
+  }
+  .balance-card .label{font-family:var(--font-mono); font-size:11px; letter-spacing:0.6px; color:rgba(255,255,255,0.55); text-transform:uppercase;}
+  .balance-card .amount{font-size:30px; font-weight:700; margin-top:6px; font-family:var(--font-mono);}
+  .balance-card .cardnum{margin-top:16px; font-family:var(--font-mono); font-size:12px; color:rgba(255,255,255,0.6); display:flex; justify-content:space-between; align-items:center;}
+  .shield-chip{
+    display:flex; align-items:center; gap:5px; background:rgba(47,211,168,0.15); color:var(--trust);
+    padding:4px 9px; border-radius:20px; font-size:10.5px; font-weight:600;
+  }
+
+  .quick-actions{display:flex; gap:12px; padding:18px 20px 4px;}
+  .qa-btn{
+    flex:1; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 8px;
+    display:flex; flex-direction:column; align-items:center; gap:8px; cursor:pointer; transition:transform .12s;
+  }
+  .qa-btn:active{ transform:scale(0.96); }
+  .qa-icon{width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:17px;}
+  .qa-btn span{font-size:11.5px; font-weight:600; color:var(--text-muted);}
+
+  .scenario-box{
+    margin:20px 20px 4px; padding:14px; border-radius:14px; border:1.5px dashed #C9D3DD; background:#fff;
+  }
+  .scenario-box .lbl{font-family:var(--font-mono); font-size:9.5px; letter-spacing:1px; color:var(--text-dim); text-transform:uppercase; margin-bottom:10px;}
+  .seg{display:flex; background:var(--app-bg); border-radius:10px; padding:3px; gap:3px;}
+  .seg button{
+    flex:1; border:none; background:transparent; padding:8px 4px; border-radius:8px; font-size:11.5px; font-weight:600;
+    color:var(--text-muted); cursor:pointer; font-family:var(--font-display);
+  }
+  .seg button.active{background:var(--navy); color:#fff;}
+
+  .hour-chip{
+    flex:0 0 auto; font-family:var(--font-mono); font-size:11px; font-weight:600; color:var(--text-muted);
+    background:var(--app-bg); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; cursor:pointer;
+  }
+  .hour-chip.active{ background:var(--navy); border-color:var(--navy); color:#fff; }
+  .hour-chip.night{ color:var(--risk-high); }
+  .hour-chip.active.night{ background:var(--risk-high); border-color:var(--risk-high); color:#fff; }
+
+  .section-label{padding:20px 20px 8px; font-size:13px; font-weight:700; color:var(--text-primary); display:flex; justify-content:space-between; align-items:center;}
+  .section-label .more{font-size:11.5px; color:var(--accent-cyan); font-weight:600;}
+
+  .txn-row{
+    display:flex; align-items:center; gap:12px; padding:12px 20px; background:var(--card);
+    margin:0 20px 8px; border-radius:14px; border:1px solid var(--line);
+  }
+  .txn-icon{width:38px; height:38px; border-radius:11px; background:var(--app-bg); display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0;}
+  .txn-info{flex:1; min-width:0;}
+  .txn-info .t1{font-size:13.5px; font-weight:600;}
+  .txn-info .t2{font-size:11.5px; color:var(--text-dim); margin-top:1px;}
+  .txn-amt{font-family:var(--font-mono); font-weight:600; font-size:13.5px;}
+
+  /* ---------------- Bottom nav ---------------- */
+  .bottom-nav{
+    position:absolute; bottom:0; left:0; right:0; height:78px; background:rgba(255,255,255,0.92); backdrop-filter:blur(10px);
+    border-top:1px solid var(--line); display:flex; align-items:center; padding:0 10px 14px; z-index:50;
+  }
+  .nav-item{flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; color:var(--text-dim);}
+  .nav-item.active{color:var(--navy);}
+  .nav-item .ic{font-size:18px;}
+  .nav-item span{font-size:10px; font-weight:600;}
+  .nav-pay{
+    width:54px; height:54px; border-radius:50%; background:linear-gradient(135deg, var(--accent-cyan), var(--trust));
+    display:flex; align-items:center; justify-content:center; margin-top:-26px; box-shadow:0 8px 18px rgba(47,211,168,0.4);
+    color:#04141a; font-size:20px; cursor:pointer;
+  }
+
+  .toast{
+    position:absolute; bottom:96px; left:50%; transform:translateX(-50%) translateY(10px); background:var(--navy); color:#fff;
+    padding:9px 16px; border-radius:20px; font-size:12px; font-weight:600; opacity:0; transition:all .25s ease; z-index:80; white-space:nowrap;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ---------------- Send screen ---------------- */
+  .recipient-card{ display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-top:6px;}
+  .avatar{width:44px; height:44px; border-radius:50%; background:linear-gradient(135deg,#4FC3E0,#2FD3A8); display:flex; align-items:center; justify-content:center; color:#04141a; font-weight:700; font-size:15px;}
+  .recipient-card .rn{font-weight:700; font-size:14px;}
+  .recipient-card .ri{font-size:11.5px; color:var(--text-dim); font-family:var(--font-mono); margin-top:1px;}
+
+  .amount-input-wrap{ text-align:center; padding:30px 0 10px; }
+  .amount-input-wrap .curr{font-size:22px; color:var(--text-dim); vertical-align:top; position:relative; top:10px; margin-right:4px;}
+  .amount-input{
+    border:none; background:transparent; font-family:var(--font-mono); font-size:46px; font-weight:600; color:var(--text-primary);
+    width:220px; text-align:center; outline:none;
+  }
+  .quick-amts{display:flex; gap:8px; justify-content:center; margin-top:6px;}
+  .quick-amts button{
+    border:1px solid var(--line); background:var(--card); padding:6px 12px; border-radius:20px; font-size:12px; font-weight:600; color:var(--text-muted); cursor:pointer;
+  }
+
+  .field-block{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:4px 14px; margin-top:12px;}
+  .field-block label{ display:block; font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; padding-top:9px; font-family:var(--font-mono);}
+  .field-block select, .field-block input[type=text]{
+    width:100%; border:none; background:transparent; padding:6px 0 10px; font-family:var(--font-display); font-size:14px; font-weight:600; color:var(--text-primary); outline:none;
+  }
+
+  .primary-btn{
+    width:100%; padding:15px; border:none; border-radius:16px; background:var(--navy); color:#fff;
+    font-weight:700; font-size:14.5px; cursor:pointer; margin-top:22px; transition:transform .12s;
+  }
+  .primary-btn:active{ transform:scale(0.98); }
+  .primary-btn:disabled{ background:#C9D3DD; cursor:not-allowed; }
+  .ghost-btn{
+    width:100%; padding:14px; border:1.5px solid var(--line); border-radius:16px; background:transparent; color:var(--text-muted);
+    font-weight:600; font-size:13.5px; cursor:pointer; margin-top:10px;
+  }
+
+  /* ---------------- Verifying screen ---------------- */
+  .verify-wrap{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 30px; text-align:center; }
+  .scanner{
+    width:120px; height:120px; border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle, rgba(47,211,168,0.12), transparent 70%); margin-bottom:26px;
+  }
+  .scanner .ring{
+    position:absolute; inset:0; border-radius:50%; border:3px solid rgba(47,211,168,0.2); border-top-color:var(--trust);
+    animation:spin 1.1s linear infinite;
+  }
+  .scanner .core{ font-size:34px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .verify-title{ font-size:16px; font-weight:700; }
+  .verify-sub{ font-size:12.5px; color:var(--text-dim); margin-top:5px; }
+
+  .check-list{ margin-top:26px; width:100%; text-align:left; display:flex; flex-direction:column; gap:10px; }
+  .check-item{ display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--text-dim); opacity:0.4; transition:all .3s ease; }
+  .check-item.done{ opacity:1; color:var(--text-primary); }
+  .check-item .mark{ width:18px; height:18px; border-radius:50%; border:1.5px solid var(--line); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:10px; }
+  .check-item.done .mark{ background:var(--trust); border-color:var(--trust); color:#04141a; }
+
+  /* ---------------- Auth screen ---------------- */
+  .risk-strip{
+    margin:6px 20px 0; padding:11px 14px; border-radius:12px; display:flex; align-items:center; gap:10px;
+    font-size:12px; font-weight:600;
+  }
+  .risk-strip .rs-dot{ width:8px; height:8px; border-radius:50%; }
+  .step-dots{ display:flex; gap:6px; padding:16px 20px 4px; }
+  .step-dots .d{ flex:1; height:4px; border-radius:2px; background:var(--line); }
+  .step-dots .d.done{ background:var(--trust); }
+  .step-dots .d.current{ background:var(--navy); }
+
+  .auth-card{ background:var(--card); border:1px solid var(--line); border-radius:20px; padding:26px 22px; margin-top:16px; text-align:center;}
+  .auth-icon{ font-size:36px; margin-bottom:10px; }
+  .auth-name{ font-weight:700; font-size:15.5px; }
+  .auth-desc{ font-size:12px; color:var(--text-dim); margin-top:4px; }
+
+  .pin-dots{ display:flex; gap:12px; justify-content:center; margin:22px 0; }
+  .pin-dots .pd{ width:14px; height:14px; border-radius:50%; border:1.5px solid var(--line); background:transparent; }
+  .pin-dots .pd.filled{ background:var(--navy); border-color:var(--navy); }
+  .keypad{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:8px; }
+  .keypad button{
+    aspect-ratio:1; border-radius:50%; border:none; background:var(--app-bg); font-size:18px; font-weight:600; color:var(--text-primary); cursor:pointer;
+  }
+  .keypad button:active{ background:var(--line); }
+  .keypad .empty{ background:transparent; }
+
+  .otp-row{ display:flex; gap:8px; justify-content:center; margin:20px 0 6px; }
+  .otp-row input{
+    width:38px; height:46px; text-align:center; font-family:var(--font-mono); font-size:18px; font-weight:600;
+    border:1.5px solid var(--line); border-radius:10px; outline:none;
+  }
+  .otp-row input:focus{ border-color:var(--accent-cyan); }
+  .resend{ font-size:11.5px; color:var(--accent-cyan); font-weight:600; margin-top:4px; cursor:pointer; }
+
+  .pw-input{ width:100%; border:1.5px solid var(--line); border-radius:12px; padding:12px 14px; font-size:14px; margin-top:18px; outline:none; font-family:var(--font-mono); }
+  .pw-input:focus{ border-color:var(--accent-cyan); }
+
+  .sensor-btn{
+    width:88px; height:88px; border-radius:50%; margin:16px auto 4px; display:flex; align-items:center; justify-content:center;
+    background:var(--app-bg); border:2px solid var(--line); font-size:32px; cursor:pointer; transition:all .2s ease;
+  }
+  .sensor-btn.scanning{ border-color:var(--trust); animation:sensor-pulse 1s infinite; }
+  .sensor-btn.done{ background:var(--trust); border-color:var(--trust); }
+  @keyframes sensor-pulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(47,211,168,0.3);} 50%{ box-shadow:0 0 0 12px rgba(47,211,168,0);} }
+
+  /* ---------------- Success / Receipt screen ---------------- */
+  .success-hero{ display:flex; flex-direction:column; align-items:center; padding:36px 20px 10px; }
+  .success-check{
+    width:76px; height:76px; border-radius:50%; background:var(--trust); display:flex; align-items:center; justify-content:center;
+    font-size:34px; color:#04141a; margin-bottom:16px; animation:pop .4s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes pop{ from{ transform:scale(0); } to{ transform:scale(1); } }
+  .success-amt{ font-family:var(--font-mono); font-size:28px; font-weight:700; }
+  .success-sub{ font-size:12.5px; color:var(--text-dim); margin-top:4px; }
+
+  .receipt-card{ background:var(--card); border:1px solid var(--line); border-radius:18px; margin:18px 20px 0; overflow:hidden; }
+  .r-row{ display:flex; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--line); font-size:12.5px; }
+  .r-row:last-child{ border-bottom:none; }
+  .r-row .k{ color:var(--text-dim); }
+  .r-row .v{ font-weight:600; font-family:var(--font-mono); }
+
+  .sec-toggle{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 16px; cursor:pointer; background:var(--card);
+    border:1px solid var(--line); border-radius:18px; margin:14px 20px 0; font-size:13px; font-weight:700;
+  }
+  .sec-toggle .car{ transition:transform .2s ease; color:var(--text-dim); }
+  .sec-toggle.open .car{ transform:rotate(180deg); }
+  .sec-detail{ max-height:0; overflow:hidden; transition:max-height .3s ease; margin:0 20px; }
+  .sec-detail.open{ max-height:400px; }
+  .sec-detail-inner{ background:var(--card); border:1px solid var(--line); border-top:none; border-radius:0 0 18px 18px; padding:4px 16px 14px; margin-top:-1px;}
+  .sec-score-row{ display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line);}
+  .sec-score-num{ font-family:var(--font-mono); font-size:22px; font-weight:700;}
+  .xai-mini{ display:flex; justify-content:space-between; font-size:11.5px; padding:6px 0; color:var(--text-muted); font-family:var(--font-mono);}
+  .xai-mini .p{ color:var(--risk-high); font-weight:600;}
+
+  .done-btn{ margin:22px 20px 0; }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="screen-frame" id="screenFrame">
+    <div class="notch"></div>
+    <div class="statusbar" id="statusbar"><span>9:41</span><div class="statusicons"><span>••••</span><span>WiFi</span><span>82%</span></div></div>
+
+    <!-- ============ HOME ============ -->
+    <div class="app-screen active" id="screen-home">
+      <div class="greet">
+        <div class="hi">Good afternoon</div>
+        <div class="name">Naveen Kumar</div>
+      </div>
+      <div class="balance-card">
+        <div class="label">Available Balance</div>
+        <div class="amount">₹1,24,860.50</div>
+        <div class="cardnum"><span>•••• •••• •••• 4471</span><span class="shield-chip">🛡 Secured</span></div>
+      </div>
+
+      <div class="quick-actions">
+        <div class="qa-btn" onclick="go('send')">
+          <div class="qa-icon" style="background:#E6F9F3;">💸</div><span>Send</span>
+        </div>
+        <div class="qa-btn" onclick="toast('Coming soon')">
+          <div class="qa-icon" style="background:#EAF6FB;">📱</div><span>Recharge</span>
+        </div>
+        <div class="qa-btn" onclick="toast('Coming soon')">
+          <div class="qa-icon" style="background:#FDF3E6;">🧾</div><span>Bills</span>
+        </div>
+        <div class="qa-btn" onclick="go('dashboard')">
+          <div class="qa-icon" style="background:#FBEAEA;">📊</div><span>Insights</span>
+        </div>
+      </div>
+
+      <div class="scenario-box">
+        <div class="lbl">Prototype control · for demo purposes</div>
+
+        <div style="margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">🕐 Device Time</span>
+            <span id="clockReadout" style="font-family:var(--font-mono); font-size:13px; font-weight:700;">2:00 PM</span>
+          </div>
+          <div id="hourStrip" style="display:flex; gap:6px; overflow-x:auto; padding:2px 2px 8px; -webkit-overflow-scrolling:touch;"></div>
+          <div style="font-size:10px; color:var(--text-dim);">Scroll for any hour, 12 AM – 11 PM</div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:11.5px; font-weight:700; color:var(--text-primary);">Auto risk profile</span>
+          <span id="autoProfileBadge" style="font-family:var(--font-mono); font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; background:#E6F9F3; color:var(--trust);">Everyday</span>
+        </div>
+        <div style="font-size:10px; color:var(--text-dim); margin-top:4px;">Recalculated automatically from amount, category &amp; time — no manual switch needed</div>
+      </div>
+
+      <div class="section-label"><span>Recent Activity</span><span class="more">See all</span></div>
+      <div class="txn-row">
+        <div class="txn-icon">🛒</div>
+        <div class="txn-info"><div class="t1">BigBasket Groceries</div><div class="t2">Today, 11:20 AM</div></div>
+        <div class="txn-amt" style="color:var(--risk-high)">-₹1,240</div>
+      </div>
+      <div class="txn-row">
+        <div class="txn-icon">👤</div>
+        <div class="txn-info"><div class="t1">Rahul Menon</div><div class="t2">Yesterday, 6:04 PM</div></div>
+        <div class="txn-amt" style="color:var(--risk-high)">-₹5,000</div>
+      </div>
+      <div class="txn-row">
+        <div class="txn-icon">💼</div>
+        <div class="txn-info"><div class="t1">Salary Credit</div><div class="t2">1 July, 9:00 AM</div></div>
+        <div class="txn-amt" style="color:var(--trust)">+₹68,000</div>
+      </div>
+      <div style="height:80px;"></div>
+    </div>
+
+    <!-- ============ SEND ============ -->
+    <div class="app-screen" id="screen-send">
+      <div class="screen-header">
+        <div class="back-btn" onclick="go('home')">←</div>
+        <div class="screen-title">Send Money</div>
+      </div>
+      <div class="screen-body">
+        <div class="recipient-card">
+          <div class="avatar">RM</div>
+          <div><div class="rn">Rahul Menon</div><div class="ri">UPI · rahul.menon@okhdfc</div></div>
+        </div>
+
+        <div class="amount-input-wrap">
+          <span class="curr">₹</span><input type="text" class="amount-input" id="amountInput" value="5000" inputmode="numeric" oninput="onAmountInput()">
+          <div class="quick-amts">
+            <button onclick="setAmt(500)">₹500</button>
+            <button onclick="setAmt(2000)">₹2,000</button>
+            <button onclick="setAmt(50000)">₹50,000</button>
+            <button onclick="setAmt(250000)">₹2,50,000</button>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <label>Purpose / Category</label>
+          <select id="categorySel" onchange="updateAutoProfile()">
+            <option>Peer-to-Peer Transfer</option>
+            <option>Groceries &amp; Essentials</option>
+            <option>Electronics</option>
+            <option>Travel &amp; Ticketing</option>
+            <option>Crypto Exchange</option>
+          </select>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 4px 0;">
+          <span style="font-size:11px; color:var(--text-dim); font-weight:600;">Auto-detected risk profile</span>
+          <span id="sendAutoBadge" style="font-family:var(--font-mono); font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; background:#E6F9F3; color:var(--trust);">Everyday</span>
+        </div>
+        <div class="field-block" style="padding-bottom:10px;">
+          <label style="display:flex; justify-content:space-between; align-items:center; padding-right:0;">
+            <span>Current Device Time</span><span id="sendTimeVal" style="color:var(--text-primary); font-family:var(--font-mono); text-transform:none; font-size:12px;">2:00 PM</span>
+          </label>
+          <div id="sendTimeHint" style="font-size:11px; color:var(--text-dim); padding:6px 0 9px;">Set this on the Home screen before paying</div>
+        </div>
+        <div class="field-block">
+          <label>Note (optional)</label>
+          <input type="text" placeholder="Add a note">
+        </div>
+
+        <button class="primary-btn" onclick="startVerification()">Review &amp; Pay</button>
+      </div>
+    </div>
+
+    <!-- ============ VERIFYING ============ -->
+    <div class="app-screen" id="screen-verify">
+      <div class="verify-wrap">
+        <div class="scanner"><div class="ring"></div><div class="core">🛡</div></div>
+        <div class="verify-title">Verifying transaction</div>
+        <div class="verify-sub">Secure Pay is analyzing 40+ signals in real time</div>
+        <div class="check-list" id="checkList"></div>
+      </div>
+    </div>
+
+    <!-- ============ AUTH ============ -->
+    <div class="app-screen" id="screen-auth">
+      <div class="screen-header">
+        <div class="screen-title" style="flex:1;">Verify it's you</div>
+      </div>
+      <div class="risk-strip" id="riskStrip"></div>
+      <div class="step-dots" id="stepDots"></div>
+      <div class="screen-body" id="authBody" style="padding-top:0;"></div>
+    </div>
+
+    <!-- ============ SUCCESS ============ -->
+    <div class="app-screen" id="screen-success">
+      <div class="success-hero">
+        <div class="success-check">✓</div>
+        <div class="success-amt" id="successAmt">₹5,000</div>
+        <div class="success-sub">Paid to Rahul Menon</div>
+      </div>
+      <div class="receipt-card" id="receiptCard"></div>
+      <div class="sec-toggle" id="secToggle" onclick="toggleSec()">
+        <span>🔍 Why was this verification asked?</span><span class="car">⌄</span>
+      </div>
+      <div class="sec-detail" id="secDetail">
+        <div class="sec-detail-inner" id="secDetailInner"></div>
+      </div>
+      <div class="screen-body done-btn" style="padding-top:0;">
+        <button class="primary-btn" onclick="go('home')">Done</button>
+      </div>
+    </div>
+
+    <!-- ============ DASHBOARD (Insights) ============ -->
+    <div class="app-screen" id="screen-dashboard">
+      <div class="screen-header">
+        <div class="back-btn" onclick="go('home')">←</div>
+        <div class="screen-title">Security Insights</div>
+      </div>
+      <div class="screen-body">
+        <div class="receipt-card">
+          <div class="r-row"><span class="k">Transactions scored (30d)</span><span class="v">142</span></div>
+          <div class="r-row"><span class="k">Auto-approved (No/Low Risk)</span><span class="v" style="color:var(--trust)">118</span></div>
+          <div class="r-row"><span class="k">Step-up verification asked</span><span class="v" style="color:var(--risk-med)">22</span></div>
+          <div class="r-row"><span class="k">Blocked / flagged</span><span class="v" style="color:var(--risk-high)">2</span></div>
+        </div>
+        <div class="section-label" style="padding-left:0;">Your device trust</div>
+        <div class="receipt-card">
+          <div class="r-row"><span class="k">This phone</span><span class="v" style="color:var(--trust)">Trusted · 91/100</span></div>
+          <div class="r-row"><span class="k">Last new-device login</span><span class="v">14 Jun 2026</span></div>
+          <div class="r-row"><span class="k">Biometrics enabled</span><span class="v">Yes</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom nav -->
+    <div class="bottom-nav">
+      <div class="nav-item active" id="navHome" onclick="go('home')"><span class="ic">🏠</span><span>Home</span></div>
+      <div class="nav-item" onclick="toast('Coming soon')"><span class="ic">💳</span><span>Cards</span></div>
+      <div class="nav-pay" onclick="go('send')">＋</div>
+      <div class="nav-item" onclick="go('dashboard')"><span class="ic">📊</span><span>Insights</span></div>
+      <div class="nav-item" onclick="toast('Coming soon')"><span class="ic">👤</span><span>Profile</span></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+/* ---------------- Navigation helpers ---------------- */
+function go(name){
+  document.querySelectorAll('.app-screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const map = {home:0, dashboard:3};
+  const items = document.querySelectorAll('.nav-item');
+  if(name==='home') items[0].classList.add('active');
+  if(name==='dashboard') items[3].classList.add('active');
+  document.getElementById('screenFrame').scrollTop = 0;
+  const bar = document.getElementById('statusbar');
+  bar.classList.toggle('on-dark', name==='verify');
+}
+
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 1600);
+}
+
+/* ---------------- Amount ---------------- */
+/* Robust amount reader: strips commas, currency symbols, spaces, letters —
+   anything typed by hand (e.g. "2,50,000") still parses correctly instead
+   of silently falling back to 0. */
+function getAmount(){
+  const el = document.getElementById('amountInput');
+  if(!el) return 0;
+  const digitsOnly = el.value.replace(/[^0-9]/g, '');
+  return digitsOnly ? parseInt(digitsOnly, 10) : 0;
+}
+
+function onAmountInput(){
+  // Live-sanitize what's displayed too, so the field never holds characters
+  // that would break parsing, and the risk badge always matches what's shown.
+  const el = document.getElementById('amountInput');
+  const digitsOnly = el.value.replace(/[^0-9]/g, '');
+  if(el.value !== digitsOnly) el.value = digitsOnly;
+  updateAutoProfile();
+}
+
+function setAmt(v){
+  document.getElementById('amountInput').value = v;
+  updateAutoProfile();
+}
+
+/* ---------------- Global device clock (drives risk + status bar) ---------------- */
+let deviceHour = 14;
+
+function fmtHour(h){
+  h = Number(h);
+  const period = h>=12?'PM':'AM';
+  let hr = h%12; if(hr===0) hr=12;
+  return hr+':00 '+period;
+}
+
+// Continuous circular time-risk curve — peaks at 2 AM, tapers smoothly to 0 by midday,
+// so every one of the 24 hours produces its own distinct, realistic contribution.
+function timeRiskPoints(h){
+  h = Number(h);
+  const peak = 2; // 2 AM = highest-risk hour
+  const rawDiff = Math.abs(h - peak);
+  const diff = Math.min(rawDiff, 24 - rawDiff); // circular distance
+  const pts = Math.round(Math.max(0, 22 - diff * 2.5));
+  return pts;
+}
+function isNightHour(h){ return timeRiskPoints(h) >= 12; } // used only for UI color threshold
+
+// Continuous amount-risk curve, on a log scale so it's smooth across every
+// rupee value instead of jumping in steps. Anchored so ₹1,00,000 (1 lakh)
+// ALONE lands exactly on the auto High-Risk threshold (45 pts) — amounts
+// below scale down smoothly toward 0, amounts above climb toward a 58-pt ceiling.
+function amountRiskPoints(amount){
+  amount = Number(amount) || 0;
+  if(amount <= 0) return 0;
+  const raw = (Math.log10(amount) - 3) * 22.5; // log10(1000) = 3 is the "starts to matter" floor
+  return Math.round(Math.max(0, Math.min(58, raw)));
+}
+
+function setDeviceHour(h){
+  deviceHour = Number(h);
+  const label = fmtHour(deviceHour);
+
+  document.getElementById('clockReadout').textContent = label;
+  document.getElementById('clockReadout').style.color = isNightHour(deviceHour) ? 'var(--risk-high)' : 'var(--text-primary)';
+
+  const sendVal = document.getElementById('sendTimeVal');
+  const sendHint = document.getElementById('sendTimeHint');
+  if(sendVal){
+    const pts = timeRiskPoints(deviceHour);
+    sendVal.textContent = label;
+    sendVal.style.color = isNightHour(deviceHour) ? 'var(--risk-high)' : (pts>0 ? 'var(--risk-med)' : 'var(--text-primary)');
+    if(pts >= 15) { sendHint.textContent = '⚠ High-risk hour — expect full step-up verification'; sendHint.style.color = 'var(--risk-high)'; }
+    else if(pts >= 5) { sendHint.textContent = '⚠ Slightly unusual hour — extra checks may apply'; sendHint.style.color = 'var(--risk-med)'; }
+    else { sendHint.textContent = 'Normal transaction hour'; sendHint.style.color = 'var(--text-dim)'; }
+  }
+
+  document.querySelectorAll('.statusbar span').forEach(el=>{ el.textContent = label.replace(' ', ''); });
+
+  document.querySelectorAll('.hour-chip').forEach(chip=>{
+    chip.classList.toggle('active', Number(chip.dataset.h) === deviceHour);
+  });
+
+  updateAutoProfile();
+}
+
+function buildHourStrip(){
+  const strip = document.getElementById('hourStrip');
+  let html = '';
+  for(let h=0; h<24; h++){
+    const nightCls = isNightHour(h) ? ' night' : '';
+    html += `<button class="hour-chip${nightCls}" data-h="${h}" onclick="setDeviceHour(${h})">${fmtHour(h)}</button>`;
+  }
+  strip.innerHTML = html;
+}
+buildHourStrip();
+setDeviceHour(14);
+document.getElementById('hourStrip').scrollLeft = 0;
+updateAutoProfile();
+
+/* ---------------- Risk engine (simulated) ---------------- */
+function computeRisk(amount, category, hour){
+  const factors = [];
+
+  // --- Amount risk — continuous curve, not fixed tiers, so every rupee value
+  // produces its own realistic contribution instead of jumping in steps.
+  // Anchored so ₹1,00,000 (1 lakh) alone equals the auto High-Risk threshold (45 pts):
+  // below 1 lakh scales down smoothly toward 0, above it climbs toward a 58-pt ceiling.
+  const amtScore = amountRiskPoints(amount);
+  if(amtScore>0) factors.push({name:'High Transaction Amount', pts:amtScore});
+
+  // --- Merchant / category risk ---
+  const categoryPts = {
+    'Crypto Exchange': 18,
+    'Gambling / High-Risk MCC': 16,
+    'Peer-to-Peer Transfer': 4,
+    'Travel & Ticketing': 2,
+    'Electronics': 2,
+    'Groceries & Essentials': 0,
+  };
+  const catScore = categoryPts[category] || 0;
+  if(catScore>0) factors.push({name: category === 'Peer-to-Peer Transfer' ? 'Peer-to-Peer Transfer' : 'High-Risk Merchant Category', pts:catScore});
+
+  // --- Time-of-day risk — continuous curve driven ONLY by the actual device clock ---
+  const timeScore = timeRiskPoints(hour);
+  if(timeScore>0) factors.push({name:'Unusual Transaction Hour', pts:timeScore});
+
+  // --- Device / network / behavioural risk — AUTO-DETECTED, not manually chosen.
+  // The combination of amount + category + time forms a "base score". Once that
+  // base score crosses a threshold, the system automatically infers the kind of
+  // behavioural/device signals that would realistically accompany a transaction
+  // that risky (e.g. a large crypto payment at 2 AM looks like a new device /
+  // unusual location, even before any device data is checked).
+  const baseScore = factors.reduce((s,f)=>s+f.pts,0);
+
+  if(baseScore >= 45){
+    factors.push({name:'New / Unrecognized Device', pts:20});
+    factors.push({name:'Unknown Location', pts:16});
+    factors.push({name:'VPN / Proxy Usage', pts:14});
+  } else if(baseScore >= 20){
+    factors.push({name:'Unusual Spending Pattern', pts:12});
+    factors.push({name:'Elevated Transaction Velocity', pts:8});
+  }
+
+  let total = factors.reduce((s,f)=>s+f.pts,0);
+  total = Math.max(0, Math.min(100, Math.round(total)));
+  factors.sort((a,b)=>b.pts-a.pts);
+  return {score: total, factors, baseScore};
+}
+
+/* Auto profile label shown on Home + Send screens, purely derived from inputs */
+function autoProfileTier(amount, category, hour){
+  const r = computeRisk(amount, category, hour);
+  if(r.baseScore >= 45) return {label:'High-Risk', bg:'#FBEAEA', fg:'#E4514C'};
+  if(r.baseScore >= 20) return {label:'Suspicious', bg:'#FDF3E6', fg:'#E8A63D'};
+  return {label:'Everyday', bg:'#E6F9F3', fg:'#2FD3A8'};
+}
+
+function updateAutoProfile(){
+  const amount = getAmount();
+  const category = document.getElementById('categorySel')?.value || 'Peer-to-Peer Transfer';
+  const tier = autoProfileTier(amount, category, deviceHour);
+
+  const homeBadge = document.getElementById('autoProfileBadge');
+  if(homeBadge){ homeBadge.textContent = tier.label; homeBadge.style.background = tier.bg; homeBadge.style.color = tier.fg; }
+
+  const sendBadge = document.getElementById('sendAutoBadge');
+  if(sendBadge){ sendBadge.textContent = tier.label; sendBadge.style.background = tier.bg; sendBadge.style.color = tier.fg; }
+}
+
+function levelFor(score){
+  if(score<=20) return {name:'No Risk', color:'var(--risk-low)', hex:'#2FD3A8', steps:['pin','fingerprint']};
+  if(score<=45) return {name:'Low Risk', color:'var(--risk-low)', hex:'#2FD3A8', steps:['pin','fingerprint','otp']};
+  if(score<=75) return {name:'Medium Risk', color:'var(--risk-med)', hex:'#E8A63D', steps:['pin','fingerprint','otp','password']};
+  return {name:'High Risk', color:'var(--risk-high)', hex:'#E4514C', steps:['pin','fingerprint','otp','password','faceid']};
+}
+
+let currentAssessment = null;
+
+/* ---------------- Verifying screen ---------------- */
+function startVerification(){
+  go('verify');
+  const amount = getAmount();
+  const category = document.getElementById('categorySel').value;
+  currentAssessment = computeRisk(amount, category, deviceHour);
+  currentAssessment.amount = amount;
+  currentAssessment.category = category;
+  currentAssessment.hour = deviceHour;
+
+  const checks = ['Device fingerprint check', 'Location &amp; network check', 'Behavioural pattern analysis', 'Fraud database lookup'];
+  const list = document.getElementById('checkList');
+  list.innerHTML = checks.map((c,i)=>`<div class="check-item" id="chk${i}"><span class="mark"></span><span>${c}</span></div>`).join('');
+
+  checks.forEach((c,i)=>{
+    setTimeout(()=>{
+      const el = document.getElementById('chk'+i);
+      el.classList.add('done');
+      el.querySelector('.mark').textContent = '✓';
+    }, 450 + i*380);
+  });
+
+  setTimeout(()=>{ renderAuthFlow(); go('auth'); }, 450 + checks.length*380 + 350);
+}
+
+/* ---------------- Auth flow ---------------- */
+let authStepIndex = 0;
+let authSteps = [];
+
+function renderAuthFlow(){
+  const level = levelFor(currentAssessment.score);
+  currentAssessment.level = level;
+  authSteps = level.steps;
+  authStepIndex = 0;
+
+  const strip = document.getElementById('riskStrip');
+  strip.style.background = level.hex + '18';
+  strip.style.color = level.hex;
+  strip.innerHTML = `<span class="rs-dot" style="background:${level.hex}"></span>${level.name} detected — Risk score ${currentAssessment.score}/100 · ${authSteps.length} verification step${authSteps.length>1?'s':''} required`;
+
+  renderStepDots();
+  renderAuthStep();
+}
+
+function renderStepDots(){
+  const dots = document.getElementById('stepDots');
+  dots.innerHTML = authSteps.map((s,i)=>{
+    let cls = 'd';
+    if(i < authStepIndex) cls += ' done';
+    else if(i === authStepIndex) cls += ' current';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+}
+
+const stepMeta = {
+  pin:{icon:'🔢', name:'Enter your PIN', desc:'Enter your 4-digit Secure Pay PIN'},
+  fingerprint:{icon:'👆', name:'Fingerprint', desc:'Place your finger on the sensor'},
+  otp:{icon:'💬', name:'One-Time Password', desc:'Enter the 6-digit code sent to your registered number'},
+  password:{icon:'🔒', name:'Account Password', desc:'Enter your Secure Pay account password'},
+  faceid:{icon:'🙂', name:'Face Verification', desc:'Look directly at the camera to confirm your identity'},
+};
+
+function renderAuthStep(){
+  const type = authSteps[authStepIndex];
+  const meta = stepMeta[type];
+  const body = document.getElementById('authBody');
+
+  let inner = `
+    <div class="auth-card">
+      <div class="auth-icon">${meta.icon}</div>
+      <div class="auth-name">${meta.name}</div>
+      <div class="auth-desc">${meta.desc}</div>
+  `;
+
+  if(type === 'pin'){
+    inner += `
+      <div class="pin-dots" id="pinDots">${'<div class="pd"></div>'.repeat(4)}</div>
+      <div class="keypad" id="keypad">
+        ${[1,2,3,4,5,6,7,8,9].map(n=>`<button onclick="pinPress('${n}')">${n}</button>`).join('')}
+        <button class="empty"></button>
+        <button onclick="pinPress('0')">0</button>
+        <button onclick="pinPress('back')">⌫</button>
+      </div>
+    </div>`;
+    body.innerHTML = inner;
+    window._pin = '';
+  }
+  else if(type === 'fingerprint'){
+    inner += `<div class="sensor-btn" id="sensorBtn" onclick="scanSensor()">👆</div>
+      <div class="auth-desc" id="sensorHint" style="margin-top:10px;">Tap the sensor to scan</div>
+    </div>`;
+    body.innerHTML = inner;
+  }
+  else if(type === 'otp'){
+    inner += `
+      <div class="otp-row">
+        ${[0,1,2,3,4,5].map(i=>`<input type="text" maxlength="1" id="otp${i}" oninput="otpMove(${i})">`).join('')}
+      </div>
+      <div class="resend">Didn't get it? Resend code</div>
+      <button class="primary-btn" id="otpBtn" disabled onclick="nextStep()">Verify Code</button>
+    </div>`;
+    body.innerHTML = inner;
+  }
+  else if(type === 'password'){
+    inner += `
+      <input type="password" class="pw-input" id="pwInput" placeholder="Account password" oninput="pwCheck()">
+      <button class="primary-btn" id="pwBtn" disabled onclick="nextStep()">Confirm</button>
+    </div>`;
+    body.innerHTML = inner;
+  }
+  else if(type === 'faceid'){
+    inner += `<div class="sensor-btn" id="sensorBtn" onclick="scanSensor()">🙂</div>
+      <div class="auth-desc" id="sensorHint" style="margin-top:10px;">Tap to simulate face scan</div>
+    </div>`;
+    body.innerHTML = inner;
+  }
+  renderStepDots();
+}
+
+function nextStep(){
+  authStepIndex++;
+  if(authStepIndex >= authSteps.length){
+    showSuccess();
+  } else {
+    renderAuthStep();
+  }
+}
+
+function pinPress(v){
+  if(v === 'back'){ window._pin = window._pin.slice(0,-1); }
+  else if(window._pin.length < 4){ window._pin += v; }
+  document.querySelectorAll('#pinDots .pd').forEach((d,i)=>{
+    d.classList.toggle('filled', i < window._pin.length);
+  });
+  if(window._pin.length === 4){
+    setTimeout(nextStep, 280);
+  }
+}
+
+function scanSensor(){
+  const btn = document.getElementById('sensorBtn');
+  const hint = document.getElementById('sensorHint');
+  if(btn.classList.contains('scanning') || btn.classList.contains('done')) return;
+  btn.classList.add('scanning');
+  hint.textContent = 'Scanning…';
+  setTimeout(()=>{
+    btn.classList.remove('scanning');
+    btn.classList.add('done');
+    btn.textContent = '✓';
+    hint.textContent = 'Verified';
+    setTimeout(nextStep, 450);
+  }, 900);
+}
+
+function otpMove(i){
+  const val = document.getElementById('otp'+i).value.replace(/[^0-9]/g,'');
+  document.getElementById('otp'+i).value = val;
+  if(val && i < 5) document.getElementById('otp'+(i+1)).focus();
+  const all = [0,1,2,3,4,5].every(j => document.getElementById('otp'+j).value.length===1);
+  document.getElementById('otpBtn').disabled = !all;
+}
+
+function pwCheck(){
+  const v = document.getElementById('pwInput').value;
+  document.getElementById('pwBtn').disabled = v.length < 4;
+}
+
+/* ---------------- Success / Receipt ---------------- */
+function showSuccess(){
+  const a = currentAssessment;
+  document.getElementById('successAmt').textContent = '₹' + a.amount.toLocaleString('en-IN');
+
+  const receipt = document.getElementById('receiptCard');
+  receipt.innerHTML = `
+    <div class="r-row"><span class="k">Transaction ID</span><span class="v">SP${Math.floor(Math.random()*900000+100000)}</span></div>
+    <div class="r-row"><span class="k">Category</span><span class="v">${a.category}</span></div>
+    <div class="r-row"><span class="k">Date &amp; Time</span><span class="v">${new Date().toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'})}</span></div>
+    <div class="r-row"><span class="k">Status</span><span class="v" style="color:var(--trust)">Completed</span></div>
+  `;
+
+  const detail = document.getElementById('secDetailInner');
+  let factorsHtml = a.factors.length
+    ? a.factors.map(f=>`<div class="xai-mini"><span>${f.name}</span><span class="p">+${f.pts}</span></div>`).join('')
+    : `<div class="xai-mini"><span>No elevated risk factors detected</span><span>+0</span></div>`;
+  detail.innerHTML = `
+    <div class="sec-score-row">
+      <span class="sec-score-num" style="color:${a.level.hex}">${a.score}</span>
+      <span style="font-size:12px; color:var(--text-muted);">/ 100 · classified as <strong style="color:${a.level.hex}">${a.level.name}</strong></span>
+    </div>
+    ${factorsHtml}
+    <div class="xai-mini" style="border-top:1px solid var(--line); margin-top:6px; padding-top:10px;"><span>Verification requested</span><span>${a.level.steps.map(s=>stepMeta[s].name).join(' → ')}</span></div>
+  `;
+  document.getElementById('secDetail').classList.remove('open');
+  document.getElementById('secToggle').classList.remove('open');
+
+  go('success');
+}
+
+function toggleSec(){
+  document.getElementById('secDetail').classList.toggle('open');
+  document.getElementById('secToggle').classList.toggle('open');
+}
+</script>
+</body>
+</html>
